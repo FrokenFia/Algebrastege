@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Matteäventyr ULTRA 2.0</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(#1e1e2f, #3a3a6a);
+    color: white;
+    text-align: center;
+    margin: 0;
+}
+.container { max-width: 480px; margin:auto; padding:10px; }
+.card { background:#2c2c44; border-radius:14px; padding:15px; }
+button, input { padding:10px; width:100%; margin:4px 0; }
+.map { display:flex; justify-content:space-between; }
+.node { width:30px;height:30px;border-radius:50%;background:gray; }
+.player { background:gold; }
+.done { background:limegreen; }
+.admin { background:#111;padding:10px;margin-top:10px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>🧠 Matteäventyr ULTRA 2.0</h2>
+
+<div class="card">
+<p>Level: <span id="level"></span> | XP: <span id="xp"></span></p>
+<p>❤️ <span id="lives"></span> | 💰 <span id="coins"></span></p>
+
+<div class="map" id="map"></div>
+
+<h3 id="question"></h3>
+<div id="answers"></div>
+
+<button onclick="startGame()">▶ Start / Fortsätt</button>
+
+<div class="admin">
+<h3>👩‍🏫 Lärarläge</h3>
+<button onclick="exportCSV()">📊 Exportera resultat</button>
+</div>
+</div>
+</div>
+
+<script>
+let game={
+  level:1,xp:0,coins:0,lives:3,pos:0
+};
+
+let correctAnswer="";
+let openMode=false;
+let log=[];
+
+// START
+function startGame(){
+  updateUI();
+  nextQuestion();
+}
+
+// NEXT Q
+function nextQuestion(){
+  if(game.lives<=0) return gameOver();
+
+  game.pos++;
+  if(game.pos>5){
+    game.pos=1;
+    game.level++;
+    alert("Ny nivå!");
+  }
+  generateMap();
+
+  let q=generateQuestion();
+  correctAnswer=q.answer;
+  openMode=q.open;
+
+  document.getElementById("question").innerText=q.q;
+  renderAnswers(q.options);
+}
+
+// QUESTION ENGINE
+function generateQuestion(){
+  let lvl=game.level;
+  let open=Math.random()>0.6;
+  let a=rand(1,5+lvl);
+  let b=rand(1,5+lvl);
+  let c=rand(1,9);
+
+  let q="",ans="",opts=[];
+
+  if(lvl==1){
+    q=`${a}+${b}`;
+    ans=(a+b).toString();
+  }
+  else if(lvl==2){
+    q=`${a}x + ${b}x`;
+    ans=`${a+b}x`;
+  }
+  else if(lvl==3){
+    q=`${a}x + ${c} - ${b}x`;
+    ans=`${a-b}x + ${c}`;
+  }
+  else{
+    q=`${a}(${c}+x)`;
+    ans=`${a*c}+${a}x`;
+  }
+
+  opts=[ans];
+  while(opts.length<4 && !open){
+    opts.push(ans.replace(/\d+/,n=>+n+rand(-2,2)));
+  }
+
+  return { q, answer:ans, options:open?[]:shuffle(opts), open };
+}
+
+// RENDER
+function renderAnswers(opts){
+  let div=document.getElementById("answers");
+  div.innerHTML="";
+
+  if(openMode){
+    let inp=document.createElement("input");
+    inp.placeholder="Skriv ditt svar";
+    let btn=document.createElement("button");
+    btn.innerText="Svara";
+    btn.onclick=()=>check(inp.value);
+    div.appendChild(inp);
+    div.appendChild(btn);
+  } else {
+    opts.forEach(o=>{
+      let b=document.createElement("button");
+      b.innerText=o;
+      b.onclick=()=>check(o);
+      div.appendChild(b);
+    });
+  }
+}
+
+// CHECK
+function check(ans){
+  let correct = ans.replace(" ","")==correctAnswer.replace(" ","");
+
+  log.push({
+    level:game.level,
+    question:document.getElementById("question").innerText,
+    answer:ans,
+    correctAnswer,
+    correct
+  });
+
+  if(correct){
+    game.xp+=10;
+    game.coins+=5;
+  } else {
+    game.lives--;
+  }
+  updateUI();
+  nextQuestion();
+}
+
+// MAP
+function generateMap(){
+  let map=document.getElementById("map");
+  map.innerHTML="";
+  for(let i=1;i<=5;i++){
+    let d=document.createElement("div");
+    d.className="node";
+    if(i<game.pos)d.classList.add("done");
+    if(i===game.pos)d.classList.add("player");
+    map.appendChild(d);
+  }
+}
+
+// CSV EXPORT
+function exportCSV(){
+  let csv="Level;Fråga;Svar;Rätt svar;Korrekt\n";
+  log.forEach(r=>{
+    csv+=`${r.level};${r.question};${r.answer};${r.correctAnswer};${r.correct}\n`;
+  });
+  let blob=new Blob([csv],{type:"text/csv"});
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="matteaventyr_resultat.csv";
+  a.click();
+}
+
+// UI
+function updateUI(){
+  level.innerText=game.level;
+  xp.innerText=game.xp;
+  coins.innerText=game.coins;
+  lives.innerText=game.lives;
+}
+
+// END
+function gameOver(){
+  alert("Game over – bra kämpat!");
+}
+
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function shuffle(a){return a.sort(()=>Math.random()-0.5)}
+</script>
+</body>
+</html>
